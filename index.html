@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cafe Master V16.1 - With Units</title>
+    <style>
+        :root { --main: #6F4E37; --bg: #f8f9fa; --hot: #d32f2f; --iced: #1976d2; --frappe: #7b1fa2; --bakery: #f57c00; --extra: #2e7d32; --cash: #2e7d32; --transfer: #0288d1; }
+        body { font-family: sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; color: #333; }
+        .header { background: var(--main); color: white; padding: 15px; text-align: center; font-weight: bold; position: sticky; top: 0; z-index: 100; }
+        .tab-bar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); overflow-x: auto; }
+        .tab-btn { flex: 1; min-width: 60px; padding: 12px 5px; text-align: center; border: none; background: none; font-size: 10px; color: #888; }
+        .tab-btn.active { color: var(--main); font-weight: bold; border-top: 3px solid var(--main); }
+        .content { padding: 15px; display: none; }
+        .content.active { display: block; }
+        .card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        h2 { font-size: 1rem; color: var(--main); margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
+        button { cursor: pointer; border: none; border-radius: 8px; font-weight: bold; }
+        .btn-main { background: var(--main); color: white; width: 100%; padding: 15px; font-size: 16px; }
+        .btn-plus { background: #e8f5e9; color: #2e7d32; padding: 5px 10px; font-size: 11px; margin-top: 5px; }
+        .btn-del { background: #fee2e2; color: #dc2626; padding: 5px 10px; font-size: 11px; }
+        .btn-sweet { background: #fff3e0; color: #e65100; padding: 5px 10px; font-size: 11px; margin-top: 5px; }
+        .ing-row { display: flex; gap: 5px; margin-bottom: 5px; }
+        .summary-box { background: #fff3e0; padding: 12px; border-radius: 10px; margin-top: 15px; font-size: 13px; }
+        table { width: 100%; font-size: 13px; border-collapse: collapse; }
+        td { padding: 8px 0; border-bottom: 1px solid #eee; }
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:1000; overflow-y:auto; }
+        .modal-content { background:white; margin:20px; padding:20px; border-radius:15px; }
+    </style>
+</head>
+<body onload="init()">
+
+<div class="header" id="navTitle">💰 Cafe Master V16.1</div>
+
+<div id="tab1" class="content active">
+    <div class="card">
+        <h2>🛍️ บันทึกการขาย</h2>
+        <label>☕ เมนู:</label>
+        <select id="posSelect"></select>
+        <label>🍯 ความหวาน:</label>
+        <select id="posSweet">
+            <option value="0">0% ไม่หวาน</option>
+            <option value="0.1">10% หวานน้อยมาก</option>
+            <option value="0.25">25% หวานน้อย</option>
+            <option value="0.5">50% หวานกลาง</option>
+            <option value="0.75" selected>75% หวานปกติ</option>
+            <option value="1.0">100% เพิ่มหวาน</option>
+            <option value="1.25">125% หวานมาก</option>
+            <option value="1.5">150% หวานมาก LV1</option>
+            <option value="1.75">175% หวานมาก LV2</option>
+            <option value="2.0">200% หวานมาก Max</option>
+        </select>
+        <label>🥛 ประเภทนม / ✨ Extra:</label>
+        <div style="display:flex; gap:10px;">
+            <select id="posMilkSelect" style="flex:1"></select>
+            <select id="posExtraSelect" style="flex:1"></select>
+        </div>
+        <label>💵 ชำระเงิน:</label>
+        <div style="display:flex; gap:10px; margin-bottom:10px;">
+            <button id="p-cash" style="flex:1; padding:10px; border:2px solid var(--main); background:white;" onclick="setPay('cash')">💵 เงินสด</button>
+            <button id="p-transfer" style="flex:1; padding:10px; border:2px solid #ddd; background:white;" onclick="setPay('transfer')">📱 โอน</button>
+        </div>
+        <input type="number" id="posQty" value="1" inputmode="numeric">
+        <button class="btn-main" onclick="saveSale()">บันทึกขาย</button>
+    </div>
+    
+    <div class="card">
+        <div id="dailySaleList"></div>
+        <div class="summary-box">
+            <b>💰 ยอดรวม: <span id="totalRev">0</span> บ.</b> (สด: <span id="totalCash">0</span> / โอน: <span id="totalTransfer">0</span>)
+            <hr>
+            <b>📦 วัตถุดิบที่ใช้:</b>
+            <div id="totalMatList"></div>
+        </div>
+        <button onclick="clearSales()" style="color:red; background:none; width:100%; margin-top:15px; font-size:10px;">[ ล้างข้อมูลวันใหม่ ]</button>
+    </div>
+</div>
+
+<div id="tab2" class="content"><div id="area-hot"></div><button class="btn-main" onclick="addMenu('hot')">+ เพิ่มเมนูร้อน</button></div>
+<div id="tab3" class="content"><div id="area-iced"></div><button class="btn-main" onclick="addMenu('iced')">+ เพิ่มเมนูเย็น</button></div>
+<div id="tab4" class="content"><div id="area-frappe"></div><button class="btn-main" onclick="addMenu('frappe')">+ เพิ่มเมนูปั่น</button></div>
+<div id="tab5" class="content"><div id="area-bakery"></div><button class="btn-main" onclick="addMenu('bakery')">+ เพิ่มขนม</button></div>
+
+<div id="tab6" class="content">
+    <div class="card"><h2>🥛 นม</h2><div id="milkArea"></div><button class="btn-plus" onclick="addItem('milks')">+ เพิ่มนม</button></div>
+    <div class="card"><h2>✨ Extra</h2><div id="extraArea"></div><button class="btn-plus" onclick="addItem('extras')">+ เพิ่ม Extra</button></div>
+</div>
+
+<div id="sweetModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle">ตั้งค่าความหวานรายระดับ</h2>
+        <div id="sweetLevelList"></div>
+        <button class="btn-main" onclick="closeSweetModal()">บันทึก</button>
+    </div>
+</div>
+
+<nav class="tab-bar">
+    <button class="tab-btn active" onclick="changeTab(1,'💰 ยอดขาย')">ยอดขาย</button>
+    <button class="tab-btn" onclick="changeTab(2,'☕ ร้อน')">ร้อน</button>
+    <button class="tab-btn" onclick="changeTab(3,'🧊 เย็น')">เย็น</button>
+    <button class="tab-btn" onclick="changeTab(4,'🌪️ ปั่น')">ปั่น</button>
+    <button class="tab-btn" onclick="changeTab(5,'🥐 ขนม')">ขนม</button>
+    <button class="tab-btn" onclick="changeTab(6,'🥛 ตั้งค่า')">ตั้งค่า</button>
+</nav>
+
+<script>
+    let menus = JSON.parse(localStorage.getItem('cafe_v16_menus')) || [];
+    let sales = JSON.parse(localStorage.getItem('cafe_v16_sales')) || [];
+    let milks = JSON.parse(localStorage.getItem('cafe_v16_milks')) || [{name:'นมสดปกติ', price:0}];
+    let extras = JSON.parse(localStorage.getItem('cafe_v16_extras')) || [{name:'ไม่เพิ่ม', price:0}];
+    let payType = 'cash';
+    let editingMenuIdx = -1;
+
+    const levels = ["0", "0.1", "0.25", "0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0"];
+    const levelLabels = ["0% ไม่หวาน", "10%", "25%", "50%", "75% ปกติ", "100%", "125%", "150%", "175%", "200% Max"];
+
+    function init() { renderAll(); }
+
+    function setPay(t) {
+        payType = t;
+        document.getElementById('p-cash').style.borderColor = t==='cash'?'var(--main)':'#ddd';
+        document.getElementById('p-transfer').style.borderColor = t==='transfer'?'var(--main)':'#ddd';
+    }
+
+    function changeTab(n, title) {
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('tab'+n).classList.add('active');
+        event.currentTarget.classList.add('active');
+        document.getElementById('navTitle').innerText = title;
+        renderAll();
+    }
+
+    function renderAll() {
+        // POS Selects
+        document.getElementById('posSelect').innerHTML = ['hot','iced','frappe','bakery'].map(t => 
+            `<optgroup label="${t}">${menus.filter(m=>m.type===t).map(m=>`<option value="${m.id}">${m.name} (${m.price}.-)</option>`).join('')}</optgroup>`).join('');
+        document.getElementById('posMilkSelect').innerHTML = milks.map((m,i)=>`<option value="${i}">${m.name}</option>`).join('');
+        document.getElementById('posExtraSelect').innerHTML = extras.map((e,i)=>`<option value="${i}">${e.name} (+${e.price})</option>`).join('');
+
+        // Sales Report
+        let rev=0, cash=0, xfer=0, usage={};
+        let saleHtml = '<table>';
+        sales.forEach(s => {
+            let total = (s.price + s.exPrice + s.milkPrice) * s.qty;
+            saleHtml += `<tr><td>${s.payment==='cash'?'💵':'📱'} <b>${s.name}</b> x${s.qty}<br><small>${s.milkName} | หวาน ${s.sweetMult*100}%</small></td><td align="right">${total}.-</td></tr>`;
+            rev += total;
+            if(s.payment==='cash') cash += total; else xfer += total;
+            
+            s.ings.forEach(ing => {
+                let amt = ing.a * s.qty;
+                let name = ing.n;
+                let unit = ing.u || "ml"; // ถ้าไม่มีหน่วยให้แสดง ml
+
+                const sweetKws = ['น้ำเชื่อม', 'ไซรัป', 'syrup', 'น้ำตาล', 'น้ำผึ้ง', 'นมข้น'];
+                const milkKws = ['นมสด', 'นมวัว', 'milk'];
+
+                if(sweetKws.some(k => name.toLowerCase().includes(k))) {
+                    if(s.customSweet && s.customSweet[s.sweetMult] !== undefined) {
+                        amt = s.customSweet[s.sweetMult] * s.qty;
+                    } else {
+                        amt *= s.sweetMult;
+                    }
+                }
+                if(milkKws.some(k => name.toLowerCase().includes(k)) && s.type !== 'bakery') name = s.milkName;
+                
+                let key = `${name} (${unit})`; // แสดงหน่วยใน Key
+                usage[key] = (usage[key] || 0) + amt;
+            });
+        });
+        document.getElementById('dailySaleList').innerHTML = saleHtml + '</table>';
+        document.getElementById('totalRev').innerText = rev.toLocaleString();
+        document.getElementById('totalCash').innerText = cash.toLocaleString();
+        document.getElementById('totalTransfer').innerText = xfer.toLocaleString();
+        document.getElementById('totalMatList').innerHTML = Object.keys(usage).map(k => `<div>- ${k}: ${usage[k].toFixed(2)}</div>`).join('');
+
+        // Render Menu Editor (เพิ่มช่องใส่หน่วยตรงนี้)
+        ['hot','iced','frappe','bakery'].forEach(type => {
+            document.getElementById('area-'+type).innerHTML = menus.filter(m=>m.type===type).map(m => {
+                let idx = menus.findIndex(x=>x.id===m.id);
+                return `<div class="card">
+                    <input type="text" value="${m.name}" onchange="upM(${idx},'name',this.value)" style="font-weight:bold">
+                    <input type="number" value="${m.price}" onchange="upM(${idx},'price',this.value)">
+                    <div id="ing-${idx}">${m.ings.map((ing, ii) => `
+                        <div class="ing-row">
+                            <input type="text" value="${ing.n}" placeholder="วัตถุดิบ" onchange="upI(${idx},${ii},'n',this.value)" style="flex:2">
+                            <input type="number" value="${ing.a}" placeholder="กี่.." onchange="upI(${idx},${ii},'a',this.value)" style="flex:1">
+                            <input type="text" value="${ing.u || 'ml'}" placeholder="หน่วย" onchange="upI(${idx},${ii},'u',this.value)" style="flex:1">
+                            <button class="btn-del" onclick="delI(${idx},${ii})">×</button>
+                        </div>`).join('')}</div>
+                    <button class="btn-plus" onclick="addI(${idx})">+ วัตถุดิบ</button>
+                    <button class="btn-sweet" onclick="openSweetModal(${idx})">🍯 ตั้งค่าหวานรายระดับ</button>
+                    <button class="btn-del" style="width:100%; margin-top:10px;" onclick="delM(${idx})">ลบเมนู</button>
+                </div>`;
+            }).join('');
+        });
+
+        // Settings Render
+        document.getElementById('milkArea').innerHTML = milks.map((m,i)=>`<div class="ing-row"><input type="text" value="${m.name}" onchange="upSet('milks',${i},'name',this.value)" style="flex:2"><input type="number" value="${m.price}" onchange="upSet('milks',${i},'price',this.value)" style="flex:1"><button onclick="delSet('milks',${i})">×</button></div>`).join('');
+        document.getElementById('extraArea').innerHTML = extras.map((e,i)=>`<div class="ing-row"><input type="text" value="${e.name}" onchange="upSet('extras',${i},'name',this.value)" style="flex:2"><input type="number" value="${e.price}" onchange="upSet('extras',${i},'price',this.value)" style="flex:1"><button onclick="delSet('extras',${i})">×</button></div>`).join('');
+    }
+
+    // ฟังก์ชันช่วยอื่นๆ เหมือนเดิมแต่รองรับหน่วย (u)
+    function saveSale() {
+        let id = document.getElementById('posSelect').value;
+        let q = parseInt(document.getElementById('posQty').value);
+        let m = menus.find(x=>x.id==id);
+        let milk = milks[document.getElementById('posMilkSelect').value];
+        let ex = extras[document.getElementById('posExtraSelect').value];
+        if(!m) return;
+        sales.push({...m, qty:q, payment:payType, sweetMult: parseFloat(document.getElementById('posSweet').value), milkName: milk.name, milkPrice: milk.price, exPrice: ex.price});
+        localStorage.setItem('cafe_v16_sales', JSON.stringify(sales));
+        renderAll();
+    }
+
+    function openSweetModal(idx) {
+        editingMenuIdx = idx;
+        let m = menus[idx];
+        document.getElementById('modalTitle').innerText = "หวานรายระดับ: " + m.name;
+        m.customSweet = m.customSweet || {};
+        let html = '';
+        levels.forEach((lvl, i) => {
+            let val = m.customSweet[lvl] || "";
+            html += `<div class="ing-row" style="align-items:center;"><label style="flex:1; font-size:12px;">${levelLabels[i]}</label><input type="number" placeholder="ml" style="flex:1;" value="${val}" onchange="updateSweetVal('${lvl}', this.value)"></div>`;
+        });
+        document.getElementById('sweetLevelList').innerHTML = html;
+        document.getElementById('sweetModal').style.display = 'block';
+    }
+
+    function updateSweetVal(lvl, val) { menus[editingMenuIdx].customSweet[lvl] = parseFloat(val); saveM(); }
+    function closeSweetModal() { document.getElementById('sweetModal').style.display = 'none'; }
+    function upM(i,f,v) { menus[i][f] = f==='price'?parseFloat(v):v; saveM(); }
+    function delM(i) { if(confirm('ลบ?')){menus.splice(i,1); saveM(); renderAll();} }
+    function addMenu(t) { menus.push({id:Date.now(), name:'เมนูใหม่', price:0, type:t, ings:[], customSweet:{}}); saveM(); renderAll(); }
+    function addI(mi) { menus[mi].ings.push({n:'', a:0, u:'ml'}); saveM(); renderAll(); }
+    function upI(mi,ii,f,v) { menus[mi].ings[ii][f] = f==='a'?parseFloat(v):v; saveM(); }
+    function delI(mi,ii) { menus[mi].ings.splice(ii,1); saveM(); renderAll(); }
+    function addItem(k) { if(k==='milks') milks.push({name:'',price:0}); else extras.push({name:'',price:0}); renderAll(); }
+    function upSet(k,i,f,v) { let target = k==='milks'?milks:extras; target[i][f] = f==='price'?parseFloat(v):v; localStorage.setItem('cafe_v16_'+k, JSON.stringify(target)); }
+    function delSet(k,i) { if(confirm('ลบ?')){if(k==='milks') milks.splice(i,1); else extras.splice(i,1); renderAll();} }
+    function saveM() { localStorage.setItem('cafe_v16_menus', JSON.stringify(menus)); }
+    function clearSales() { if(confirm('ล้างยอด?')){sales=[]; localStorage.removeItem('cafe_v16_sales'); renderAll();} }
+</script>
+
+</body>
+</html>
